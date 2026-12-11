@@ -1,3 +1,5 @@
+import DOMPurify from 'dompurify'
+
 // This is a standalone script: it runs inside the opaque-origin iframe, never
 // in the application window. Keep it independent of imports and bundler helpers.
 // Each frame owns two ephemeral stores, discarded when the frame is reloaded.
@@ -65,4 +67,35 @@ export function buildHtmlPreview(html: string): string {
     'i',
   ).exec(html)?.[0] ?? ''
   return prefix + storageBootstrap + html.slice(prefix.length)
+}
+
+/** Preserve the layout of an uploaded HTML file in a static sandboxed frame. */
+export function buildStaticHtmlPreview(html: string): string {
+  const root = DOMPurify.sanitize(html, {
+    WHOLE_DOCUMENT: true,
+    RETURN_DOM: true,
+    FORBID_TAGS: ['base', 'link', 'meta'],
+  }) as HTMLElement | null
+  const head = root?.querySelector('head')
+  if (!root || !head) return ''
+
+  const policy = root.ownerDocument.createElement('meta')
+  policy.httpEquiv = 'Content-Security-Policy'
+  policy.content = "default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:"
+  head.prepend(policy)
+
+  // A sandbox still permits links to navigate the frame itself.
+  for (const link of root.querySelectorAll('a, area')) {
+    for (const attribute of ['href', 'xlink:href']) {
+      const url = link.getAttribute(attribute)
+      // A fragment alone would resolve against the host page of a srcdoc frame.
+      if (url?.startsWith('#')) {
+        link.setAttribute(attribute, 'about:srcdoc' + url)
+      } else {
+        link.removeAttribute(attribute)
+      }
+    }
+  }
+
+  return '<!doctype html>' + root.outerHTML
 }

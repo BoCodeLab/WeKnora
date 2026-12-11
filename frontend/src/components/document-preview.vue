@@ -18,7 +18,7 @@ import {
   PREVIEW_IMAGE_PAGE_SIZE,
   rewriteKnowledgeMarkdownImages,
 } from '@/utils/markdownPreviewImages';
-import { buildHtmlPreview } from '@/utils/htmlPreview';
+import { buildHtmlPreview, buildStaticHtmlPreview } from '@/utils/htmlPreview';
 import MermaidFilePreview from './mermaid-file/MermaidFilePreview.vue';
 import { renderMermaidImages } from './mermaid-file/renderImages';
 import {
@@ -104,6 +104,7 @@ const excelHtml = ref('');
 const mermaidSource = ref<string | null>(null);
 let loadedMermaidBlob: Blob | undefined;
 const htmlViewMode = ref<'render' | 'source'>('render');
+const staticHtmlDocument = ref('');
 const pptxData = shallowRef<ArrayBuffer | null>(null);
 const pdfData = shallowRef<ArrayBuffer | null>(null);
 const epubHtml = ref('');
@@ -547,11 +548,9 @@ function getPreviewSourceKey(): string {
   return '';
 }
 
-// Skill-generated HTML is often a self-contained chart that needs its own
-// scripts. Knowledge-base files and chat attachments are untrusted uploads:
-// they stay as source, matching the previous text preview.
-function allowsHtmlScriptPreview(): boolean {
-  return getPreviewSourceKey().startsWith('artifact:');
+function toggleHtmlView() {
+  htmlViewMode.value = htmlViewMode.value === 'render' ? 'source' : 'render';
+  if (htmlViewMode.value === 'source') scheduleLocate();
 }
 
 async function fetchPreviewBlob(): Promise<Blob> {
@@ -590,7 +589,9 @@ async function loadPreview() {
   const isStaleLoad = () => generation !== markdownImageGeneration || getPreviewSourceKey() !== sourceKey;
   loading.value = true;
   error.value = '';
-  htmlViewMode.value = allowsHtmlScriptPreview() ? 'render' : 'source';
+  const scriptPreview = sourceKey.startsWith('artifact:');
+  const staticHtmlPreview = sourceKey.startsWith('knowledge:');
+  htmlViewMode.value = scriptPreview || (staticHtmlPreview && !props.sourceMode) ? 'render' : 'source';
 
   let ft = resolveFilePreviewExt(props.fileName, props.fileType);
   previewType.value = resolvePreviewKind(ft);
@@ -649,12 +650,15 @@ async function loadPreview() {
         break;
       }
       case 'html': {
-        if (allowsHtmlScriptPreview()) {
-          const previewHtml = buildHtmlPreview(await blob.text());
-          if (isStaleLoad()) return;
+        const source = await blob.text();
+        if (isStaleLoad()) return;
+        if (scriptPreview) {
+          const previewHtml = buildHtmlPreview(source);
           blobUrl.value = URL.createObjectURL(new Blob([previewHtml], { type: 'text/html;charset=utf-8' }));
+        } else if (staticHtmlPreview) {
+          staticHtmlDocument.value = buildStaticHtmlPreview(source);
         }
-        await renderText(blob, ft || 'html');
+        renderTextContent(source, ft || 'html');
         break;
       }
       case 'docx': {
@@ -721,6 +725,7 @@ function cleanup() {
   mermaidSource.value = null;
   loadedMermaidBlob = undefined;
   htmlViewMode.value = 'render';
+  staticHtmlDocument.value = '';
   pptxData.value = null;
   pdfData.value = null;
   for (const url of epubObjectUrls) URL.revokeObjectURL(url);
@@ -760,6 +765,7 @@ function clearLocateMarks() {
 let locateScheduled = false;
 function scheduleLocate() {
   if (!props.locate || locateScheduled) return;
+  if (previewType.value === 'html' && props.sourceMode) htmlViewMode.value = 'source';
   locateScheduled = true;
   void nextTick(() => {
     locateScheduled = false;
@@ -1123,11 +1129,11 @@ onUnmounted(() => {
         <span v-if="isFullscreen" class="preview-toolbar-title" :title="fileName">{{ fileName }}</span>
         <div class="preview-toolbar-actions">
           <t-button
-            v-if="previewType === 'html' && allowsHtmlScriptPreview()"
+            v-if="previewType === 'html' && (staticHtmlDocument || blobUrl)"
             theme="default" variant="text" size="small" shape="square"
             :title="htmlViewMode === 'render' ? $t('preview.htmlSource') : $t('preview.htmlRendered')"
             :aria-label="htmlViewMode === 'render' ? $t('preview.htmlSource') : $t('preview.htmlRendered')"
-            @click="htmlViewMode = htmlViewMode === 'render' ? 'source' : 'render'"
+            @click="toggleHtmlView"
           >
             <template #icon><t-icon :name="htmlViewMode === 'render' ? 'code' : 'browse'" /></template>
           </t-button>
@@ -1171,20 +1177,31 @@ onUnmounted(() => {
       <iframe ref="previewContent" tabindex="0" :title="fileName" :src="blobUrl" class="pdf-iframe" @load="onPreviewFrameLoad" />
     </div>
 
-    <!-- HTML: artifacts render in a unique-origin iframe; other sources stay as source. -->
+    <!-- HTML: both rendering modes use a unique-origin iframe. -->
     <div v-else-if="previewType === 'html'" class="preview-html">
       <iframe
-        v-if="allowsHtmlScriptPreview() && htmlViewMode === 'render' && blobUrl"
+        v-if="htmlViewMode === 'render' && staticHtmlDocument"
         ref="previewContent"
         tabindex="0"
         :title="fileName"
-        :src="blobUrl"
+        sandbox=""
+        :srcdoc="staticHtmlDocument"
         class="html-iframe"
-        sandbox="allow-scripts"
         referrerpolicy="no-referrer"
         @load="onPreviewFrameLoad"
       />
-      <pre v-else-if="!allowsHtmlScriptPreview() || htmlViewMode === 'source'" ref="previewContent" tabindex="0" :aria-label="fileName" class="code-preview"><code class="hljs" v-html="highlightedCode"></code></pre>
+      <iframe
+        v-else-if="htmlViewMode === 'render' && blobUrl"
+        ref="previewContent"
+        tabindex="0"
+        :title="fileName"
+        sandbox="allow-scripts"
+        :src="blobUrl"
+        class="html-iframe"
+        referrerpolicy="no-referrer"
+        @load="onPreviewFrameLoad"
+      />
+      <pre v-else ref="previewContent" tabindex="0" :aria-label="fileName" class="code-preview"><code class="hljs" v-html="highlightedCode"></code></pre>
     </div>
 
     <!-- Image -->

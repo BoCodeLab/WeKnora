@@ -104,12 +104,16 @@ test('bootstrap precedes application scripts while preserving doctype, head and 
   }
 })
 
-test('only executable artifact previews use the compatibility copy; source and sandbox stay intact', () => {
+test('knowledge HTML renders a static copy and only artifacts use the script-enabled sandbox', () => {
   const source = readFileSync(new URL('../components/document-preview.vue', import.meta.url), 'utf8')
   const htmlCase = source.slice(source.indexOf("case 'html':"), source.indexOf("case 'docx':"))
-  assert.match(htmlCase, /if \(allowsHtmlScriptPreview\(\)\) \{\s*const previewHtml = buildHtmlPreview\(await blob\.text\(\)\)/)
+  assert.match(source, /const scriptPreview = sourceKey\.startsWith\('artifact:'\)/)
+  assert.match(source, /const staticHtmlPreview = sourceKey\.startsWith\('knowledge:'\)/)
+  assert.match(htmlCase, /if \(scriptPreview\) \{\s*const previewHtml = buildHtmlPreview\(source\)/)
   assert.match(htmlCase, /new Blob\(\[previewHtml\], \{ type: 'text\/html;charset=utf-8' \}\)/)
-  assert.match(htmlCase, /await renderText\(blob, ft \|\| 'html'\)/)
-  assert.match(source, /sandbox="allow-scripts"/)
+  assert.match(htmlCase, /renderTextContent\(source, ft \|\| 'html'\)/)
+  assert.match(htmlCase, /else if \(staticHtmlPreview\) \{\s*staticHtmlDocument\.value = buildStaticHtmlPreview\(source\)/)
+  assert.match(source, /sandbox=""\s+:srcdoc="staticHtmlDocument"/)
+  assert.match(source, /sandbox="allow-scripts"\s+:src="blobUrl"/)
   assert.doesNotMatch(source, /allow-same-origin/)
 })
