@@ -749,6 +749,8 @@ export default {
         wiki_indexDesc: 'Show the table of contents of a knowledge base wiki',
         add_document: 'Add document',
         add_documentDesc: 'Add a document from Markdown text or a URL',
+        upload_document: 'Upload file',
+        upload_documentDesc: 'Upload a local file to the knowledge base for indexing',
         update_document: 'Update document',
         update_documentDesc: 'Replace the content or title of a Markdown document',
         delete_document: 'Delete document',

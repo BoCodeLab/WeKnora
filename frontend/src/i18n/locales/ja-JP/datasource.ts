@@ -749,6 +749,8 @@ export default {
         wiki_indexDesc: 'ナレッジベースの Wiki の目次を表示します',
         add_document: 'ドキュメント追加',
         add_documentDesc: 'Markdown テキストまたは URL からドキュメントを追加します',
+        upload_document: 'ファイルをアップロード',
+        upload_documentDesc: 'ローカルファイルをナレッジベースにアップロードしてインデックスを作成します',
         update_document: 'ドキュメント更新',
         update_documentDesc: 'Markdown ドキュメントの内容やタイトルを置き換えます',
         delete_document: 'ドキュメント削除',

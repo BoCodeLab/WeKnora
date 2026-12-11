@@ -527,6 +527,8 @@ export default {
         wiki_indexDesc: '查看某個知識庫 Wiki 的目錄結構',
         add_document: '新增文件',
         add_documentDesc: '用 Markdown 文字或 URL 向知識庫新增文件',
+        upload_document: '上傳檔案',
+        upload_documentDesc: '將本機檔案上傳至知識庫並建立索引',
         update_document: '更新文件',
         update_documentDesc: '取代 Markdown 文件的內容或標題',
         delete_document: '刪除文件',

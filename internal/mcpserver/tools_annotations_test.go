@@ -43,6 +43,7 @@ func TestMutatingEndpointToolsStayDestructive(t *testing.T) {
 	}
 	for _, tool := range []mcp.Tool{
 		addDocumentTool(),
+		uploadDocumentTool(),
 		updateDocumentTool(),
 		deleteDocumentTool(),
 	} {

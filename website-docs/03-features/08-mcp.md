@@ -109,7 +109,33 @@ MCP 管理页支持按服务名称和卡片显示的用途说明搜索。搜索�
 | 检索与阅读 | `list_knowledge_bases`、`search_knowledge`、`grep_chunks`、`list_documents`、`read_document` | 知识库参数同时接受 ID 或名称；`search_knowledge` 用 `mode`（hybrid / semantic / keyword）选择检索方式并可设 `limit`（默认 10，上限 30）；`grep_chunks` 保持大小写不敏感的正则语义：从模式里提取字面词作为关键词索引的检索词（没有关键词索引的库改用语义索引取候选），再逐条用正则校验，返回的分块都匹配该模式；不含任何字面词的模式（如 `^\d+$`）会被拒绝；`read_document` 无 `query` 时按 `offset` / `limit` 翻页；传入 `query` 时按空白分词，不区分大小写，同一分块必须包含所有词，顺序不限 |
 | 问答 | `ask` | 只运行端点配置的默认 Agent（客户端不能自选 Agent；未配置时使用内置快速问答），服务端自动建会话，返回带引用的完整回答和 `session_id`，续聊时传回即可；不开启联网搜索 |
 | Wiki | `wiki_search`、`wiki_read_page`、`wiki_index` | 只对开启了 Wiki 的知识库生效；`wiki_search` 的 `query` 保持原有的正则语义（大小写不敏感），不是合法正则的文本按字面匹配；`regex=false` 强制字面匹配，`regex=true` 要求合法正则 |
-| 写入 | `add_document`、`update_document`、`delete_document` | 默认关闭；支持 Markdown 文本或 URL 导入 |
+| 写入 | `add_document`、`upload_document`、`update_document`、`delete_document` | 默认关闭，支持录入 Markdown 正文、导入 URL、上传文件及管理文档 |
+
+### 上传本地文件
+
+在 MCP 端点的写入工具中启用「上传文件」，并将目标知识库加入端点的授权范围。客户端先读取本地文件，将原始字节编码为标准 Base64，再调用 `upload_document`。`file_name` 传带扩展名的文件名，`knowledge_base_id` 可以传 ID 或知识库名称。
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "upload_document",
+    "arguments": {
+      "knowledge_base_id": "kb-id",
+      "file_name": "example.txt",
+      "content_base64": "SGVsbG8K"
+    }
+  }
+}
+```
+
+上传沿用[文档解析](./03-document-parsing.md)的文件格式和 `MAX_FILE_SIZE_MB` 限制（默认 50 MiB，按原文件计算）。自行部署反向代理时，`/mcp/` 的请求体上限需要为 Base64 的约 4/3 倍体积及 JSON 封装留出空间。
+
+返回的 `document.id` 是入库文档 ID。重复上传时，`already_exists` 为 `true`，并返回已有文档。解析和索引异步执行，`document.parse_status` 为 `completed` 后可检索。
+
+### 检索与阅读
 
 `search_knowledge` 可通过可选的 `knowledge_ids` 字符串数组限定文档范围，三种 `mode` 均支持。先用 `list_documents` 或搜索结果取得真实文档 ID，再传入这些 ID；文档过滤在召回和候选数截断之前生效，同库其他文档不会参与此次检索。省略该参数时沿用整库检索。传入时数组必须非空，且不能包含空白 ID；ID 两端空白会被去除，重复 ID 自动去重。
 

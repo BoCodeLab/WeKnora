@@ -527,6 +527,8 @@ export default {
         wiki_indexDesc: '查看某个知识库 Wiki 的目录结构',
         add_document: '新增文档',
         add_documentDesc: '用 Markdown 文本或 URL 向知识库添加文档',
+        upload_document: '上传文件',
+        upload_documentDesc: '将本地文件上传到知识库并建立索引',
         update_document: '更新文档',
         update_documentDesc: '替换 Markdown 文档的内容或标题',
         delete_document: '删除文档',

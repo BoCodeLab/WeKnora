@@ -527,6 +527,8 @@ export default {
         wiki_indexDesc: 'Показывает оглавление Wiki базы знаний',
         add_document: 'Добавить документ',
         add_documentDesc: 'Добавляет документ из Markdown-текста или по URL',
+        upload_document: 'Загрузить файл',
+        upload_documentDesc: 'Загружает локальный файл в базу знаний для индексации',
         update_document: 'Обновить документ',
         update_documentDesc: 'Заменяет содержимое или заголовок Markdown-документа',
         delete_document: 'Удалить документ',

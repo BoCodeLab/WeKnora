@@ -41,10 +41,13 @@ EOF
 # nginx 以 413 拒绝，所以给 multipart 开销留 1M 余量。
 export MAX_FILE_SIZE=$((FILE_MB + 1))M
 export MAX_SKILL_BUNDLE_SIZE=${SKILL_MB}M
+# MCP sends file bytes as base64 inside JSON-RPC. Round up and allow 1 MiB
+# for the request envelope, matching the app's limit on the /mcp/ route.
+export MAX_MCP_REQUEST_SIZE=$(((FILE_MB * 4 + 2) / 3 + 1))M
 export APP_HOST=${APP_HOST:-app}
 export APP_PORT=${APP_PORT:-8080}
 export APP_SCHEME=${APP_SCHEME:-http}
-envsubst '${MAX_FILE_SIZE} ${MAX_SKILL_BUNDLE_SIZE} ${APP_HOST} ${APP_PORT} ${APP_SCHEME}' \
+envsubst '${MAX_FILE_SIZE} ${MAX_SKILL_BUNDLE_SIZE} ${MAX_MCP_REQUEST_SIZE} ${APP_HOST} ${APP_PORT} ${APP_SCHEME}' \
   < /etc/nginx/templates/default.conf.template > /etc/nginx/conf.d/default.conf
 
 # 启动 nginx

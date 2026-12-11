@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/Tencent/WeKnora/internal/application/access"
@@ -70,17 +71,9 @@ func (s *Server) handleAddDocument(ctx context.Context, req mcp.CallToolRequest)
 	if strings.TrimSpace(content) == "" && url == "" {
 		return mcp.NewToolResultError("either content or url is required"), nil
 	}
-	kbs, err := s.selectKnowledgeBases(ctx, ep, []string{selector})
+	kb, ctx, err := s.writableIngestTarget(ctx, ep, selector)
 	if err != nil {
 		return mcp.NewToolResultError(err.Error()), nil
-	}
-	kb := kbs[0]
-	ctx, err = s.scopedKBContext(ctx, kb, types.OrgRoleEditor)
-	if err != nil {
-		return mcp.NewToolResultError(err.Error()), nil
-	}
-	if err := access.RequireKBWrite(ctx, kb); err != nil {
-		return mcp.NewToolResultError("this endpoint is not allowed to write to knowledge base " + kb.ID), nil
 	}
 
 	var created *types.Knowledge
@@ -105,6 +98,24 @@ func (s *Server) handleAddDocument(ctx context.Context, req mcp.CallToolRequest)
 		"note": "Indexing runs asynchronously; the document becomes searchable once parse_status is " +
 			"completed.",
 	})
+}
+
+func (s *Server) writableIngestTarget(
+	ctx context.Context, ep *types.MCPEndpoint, selector string,
+) (*types.KnowledgeBase, context.Context, error) {
+	kbs, err := s.selectKnowledgeBases(ctx, ep, []string{selector})
+	if err != nil {
+		return nil, ctx, err
+	}
+	kb := kbs[0]
+	ctx, err = s.scopedKBContext(ctx, kb, types.OrgRoleEditor)
+	if err != nil {
+		return nil, ctx, err
+	}
+	if err := access.RequireKBWrite(ctx, kb); err != nil {
+		return nil, ctx, fmt.Errorf("this endpoint is not allowed to write to knowledge base %s", kb.ID)
+	}
+	return kb, ctx, nil
 }
 
 func (s *Server) handleUpdateDocument(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {

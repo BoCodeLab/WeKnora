@@ -527,6 +527,8 @@ export default {
         wiki_indexDesc: '지식 베이스 Wiki의 목차를 표시합니다',
         add_document: '문서 추가',
         add_documentDesc: 'Markdown 텍스트 또는 URL로 문서를 추가합니다',
+        upload_document: '파일 업로드',
+        upload_documentDesc: '로컬 파일을 지식 베이스에 업로드하고 색인을 생성합니다',
         update_document: '문서 업데이트',
         update_documentDesc: 'Markdown 문서의 내용 또는 제목을 교체합니다',
         delete_document: '문서 삭제',

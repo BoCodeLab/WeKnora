@@ -13,6 +13,7 @@ package mcpserver
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"net/http"
 	"sync"
@@ -23,6 +24,7 @@ import (
 	"github.com/Tencent/WeKnora/internal/ratelimit"
 	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/Tencent/WeKnora/internal/types/interfaces"
+	"github.com/Tencent/WeKnora/internal/utils"
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 	"github.com/redis/go-redis/v9"
@@ -125,13 +127,25 @@ func NewServer(
 // Handler returns the http.Handler to mount under /mcp/:endpoint_id. The
 // caller must run MCPEndpointAuth first; the handler trusts the context.
 func (s *Server) Handler() http.Handler {
-	return s.handler
+	// The SDK reads the entire POST before dispatch. Allow for base64 expansion
+	// and the JSON-RPC envelope, including when the proxy is bypassed.
+	maxBody := int64(base64.StdEncoding.EncodedLen(int(utils.GetMaxFileSize()))) + (1 << 20)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.Body != nil {
+			if r.ContentLength > maxBody {
+				http.Error(w, "MCP request body exceeds the upload limit", http.StatusRequestEntityTooLarge)
+				return
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+		}
+		s.handler.ServeHTTP(w, r)
+	})
 }
 
 const serverInstructions = "WeKnora knowledge workspace. Start with list_knowledge_bases to see what is in scope, " +
 	"then use search_knowledge for semantic questions, grep_chunks for exact keywords, read_document to read " +
 	"a whole document, and ask to get a synthesized answer with citations. Wiki tools browse the generated " +
-	"wiki when a knowledge base has one. Write tools (add/update/delete_document) exist only on endpoints " +
+	"wiki when a knowledge base has one. Document write tools exist only on endpoints " +
 	"that enabled them."
 
 // endpointFromContext returns the endpoint authenticated for this call.
@@ -216,6 +230,7 @@ func (s *Server) toolCatalog() []server.ServerTool {
 		{Tool: wikiReadPageTool(), Handler: s.handleWikiReadPage},
 		{Tool: wikiIndexTool(), Handler: s.handleWikiIndex},
 		{Tool: addDocumentTool(), Handler: s.handleAddDocument},
+		{Tool: uploadDocumentTool(), Handler: s.handleUploadDocument},
 		{Tool: updateDocumentTool(), Handler: s.handleUpdateDocument},
 		{Tool: deleteDocumentTool(), Handler: s.handleDeleteDocument},
 	}
